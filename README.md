@@ -29,8 +29,9 @@ python tests/test_translator.py      # run the tests
 
 ## অনলাইন কম্পাইলার (Online Compiler)
 
-The project includes a web page where you can write and run Bangla code in the
-browser (code editor, input box, output, examples, keyword list, "show Python" view).
+The project includes a full-screen web page where you can write and run Bangla code in the
+browser: code editor with line numbers and syntax colors, output panel, input box, examples,
+keyword list, a "Python code" tab, light/dark theme, and resizable panels.
 Your code never leaves your computer: it runs with [Pyodide](https://pyodide.org).
 
 **Run it on your computer**
@@ -108,8 +109,9 @@ The first load downloads the Python runtime (about 10 MB), so it takes a few sec
 bangla-lang/
 ├── index.html             # online compiler page
 ├── web/
-│   ├── style.css          # page design
-│   ├── app.js             # editor, buttons, output
+│   ├── style.css          # page design (light + dark theme)
+│   ├── app.js             # editor, buttons, output, panels
+│   ├── highlight.js       # syntax colors (reads banglalang/keywords.py)
 │   └── worker.js          # runs Bangla code with Pyodide
 ├── bangla.py              # command line: run this
 ├── banglalang/
@@ -118,7 +120,9 @@ bangla-lang/
 │   ├── runner.py          # runs code, Bangla errors, interactive mode
 │   └── cli.py             # command-line options
 ├── examples/              # sample programs (.bn)
-├── tests/test_translator.py
+├── tests/
+│   ├── test_translator.py # python tests
+│   └── highlight.test.js  # node tests for the highlighter
 └── .vscode/tasks.json     # Ctrl+Shift+B runs the current file; also starts the web server
 ```
 

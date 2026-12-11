@@ -3,11 +3,14 @@
 
   const $ = (id) => document.getElementById(id);
   const el = {
-    code: $("code"), stdin: $("stdin"), out: $("output"), py: $("pycode"),
-    run: $("run"), stop: $("stop"), clear: $("clear"), showpy: $("showpy"), save: $("save"),
-    examples: $("examples"), statusText: $("statusText"), dot: document.querySelector(".dot"),
-    pos: $("pos"), kwList: $("kwList"), kwSearch: $("kwSearch"),
-    tabOut: $("tabOut"), tabPy: $("tabPy"),
+    work: $("work"), splitter: $("splitter"),
+    code: $("code"), hl: $("hl"), hlWrap: $("hlWrap"), stdin: $("stdin"),
+    out: $("output"), py: $("pycode"),
+    run: $("run"), runLabel: $("runLabel"), clear: $("clear"), save: $("save"),
+    examples: $("examples"), dot: $("dot"), statusText: $("statusText"), pos: $("pos"),
+    tabOut: $("tabOut"), tabPy: $("tabPy"), theme: $("theme"),
+    kwBtn: $("kwBtn"), kwClose: $("kwClose"), kwSearch: $("kwSearch"), kwList: $("kwList"),
+    drawer: $("drawer"), scrim: $("scrim"),
   };
 
   // [file, title, sample input]
@@ -21,7 +24,8 @@
     ["07_class.bn", "শ্রেণী (class)", ""],
     ["08_guess_game.bn", "অনুমান খেলা", "1\n2\n3\n4\n5\n6\n7\n8\n9\n10"],
   ];
-  const STORAGE_KEY = "bangla-lang-code";
+  const CODE_KEY = "bangla-lang-code";
+  const THEME_KEY = "bangla-theme";
   const MAX_OUTPUT = 300000;
 
   let worker = null;
@@ -29,25 +33,27 @@
   let running = false;
   let outLen = 0;
   let startedAt = 0;
-  let keywordData = null;
+  let tab = "out";
+  let tables = { map: new Map(), methods: new Set(), groups: [] };
+  let translateTimer = 0;
 
-  // ---------- helpers ----------
   const DIGITS = "০১২৩৪৫৬৭৮৯";
   const bn = (n) => String(n).replace(/\d/g, (d) => DIGITS[d]);
 
+  // ---------- status / buttons ----------
   function setStatus(kind, text) {
     el.dot.className = "dot " + kind;
     el.statusText.textContent = text;
   }
 
-  function updateButtons() {
-    el.run.disabled = !ready || running;
-    el.stop.disabled = !running;
-    el.showpy.disabled = !ready || running;
+  function updateRunButton() {
+    el.run.disabled = !ready && !running;
+    el.run.classList.toggle("running", running);
+    el.runLabel.textContent = running ? "থামাও" : "চালাও";
   }
 
+  // ---------- output ----------
   function write(text, cls) {
-    if (outLen === 0) el.out.textContent = "";
     const span = document.createElement("span");
     if (cls) span.className = cls;
     span.textContent = text;
@@ -57,11 +63,15 @@
   }
 
   function showTab(which) {
+    tab = which;
     const isOut = which === "out";
     el.out.hidden = !isOut;
     el.py.hidden = isOut;
     el.tabOut.classList.toggle("active", isOut);
     el.tabPy.classList.toggle("active", !isOut);
+    el.tabOut.setAttribute("aria-selected", String(isOut));
+    el.tabPy.setAttribute("aria-selected", String(!isOut));
+    if (!isOut) requestTranslate();
   }
 
   // ---------- worker ----------
@@ -69,13 +79,13 @@
     if (worker) worker.terminate();
     ready = false;
     running = false;
-    updateButtons();
+    updateRunButton();
     setStatus("loading", "রানটাইম লোড হচ্ছে… (প্রথমবার একটু সময় লাগে)");
     worker = new Worker("web/worker.js");
     worker.onmessage = onMessage;
     worker.onerror = () => {
       setStatus("error", "রানটাইম লোড হয়নি");
-      write("\n❌ রানটাইম চালু করা যায়নি। ইন্টারনেট সংযোগ ও সার্ভার চালু আছে কিনা দেখো।\n", "err");
+      write("\n❌ রানটাইম চালু করা যায়নি। ইন্টারনেট সংযোগ আছে কিনা এবং সার্ভার চালু আছে কিনা দেখো।\n", "err");
     };
   }
 
@@ -84,25 +94,21 @@
     switch (m.type) {
       case "ready":
         ready = true;
-        updateButtons();
+        updateRunButton();
         setStatus("", "প্রস্তুত");
-        break;
-      case "keywords":
-        keywordData = m.data;
-        renderKeywords();
+        if (tab === "py") requestTranslate();
         break;
       case "out":
         write(m.text, m.stream === "err" ? "err" : m.stream === "in" ? "inp" : "");
-        if (running && outLen > MAX_OUTPUT) {
-          stopRun("আউটপুট অনেক বড় হয়ে গেছে, তাই থামানো হয়েছে");
-        }
+        if (running && outLen > MAX_OUTPUT) stopRun("আউটপুট অনেক বড় হয়ে গেছে, তাই থামানো হয়েছে");
         break;
       case "done": {
         running = false;
-        updateButtons();
+        updateRunButton();
         setStatus("", "প্রস্তুত");
         const ms = Math.round(performance.now() - startedAt);
         write("\n— শেষ (" + bn(ms) + " ms) —\n", "muted");
+        if (tab === "py") requestTranslate();
         break;
       }
       case "translated":
@@ -115,7 +121,11 @@
     }
   }
 
-  // ---------- run / stop ----------
+  function requestTranslate() {
+    if (!ready || running) return;
+    worker.postMessage({ type: "translate", code: el.code.value });
+  }
+
   function run() {
     if (!ready || running) return;
     showTab("out");
@@ -123,7 +133,7 @@
     outLen = 0;
     running = true;
     startedAt = performance.now();
-    updateButtons();
+    updateRunButton();
     setStatus("busy", "চলছে…");
     worker.postMessage({ type: "run", code: el.code.value, stdin: el.stdin.value });
   }
@@ -131,19 +141,17 @@
   function stopRun(message) {
     if (!running) return;
     write("\n— " + (message || "প্রোগ্রাম থামানো হয়েছে") + " —\n", "muted");
-    startWorker(); // a fresh runtime (kills infinite loops)
+    startWorker(); // a fresh runtime also ends infinite loops
   }
 
   // ---------- editor ----------
-  function insertText(text) {
-    el.code.focus();
-    let ok = false;
-    try { ok = document.execCommand("insertText", false, text); } catch (e) { /* ignore */ }
-    if (!ok) {
-      const s = el.code.selectionStart, e = el.code.selectionEnd;
-      el.code.setRangeText(text, s, e, "end");
-      el.code.dispatchEvent(new Event("input"));
-    }
+  function renderHighlight() {
+    el.hl.innerHTML = BanglaHL.toLinesHtml(el.code.value, tables);
+  }
+
+  function syncScroll() {
+    el.hlWrap.scrollTop = el.code.scrollTop;
+    el.hlWrap.scrollLeft = el.code.scrollLeft;
   }
 
   function updatePos() {
@@ -154,11 +162,43 @@
     el.pos.textContent = "লাইন " + bn(line) + ", কলাম " + bn(col);
   }
 
+  function insertText(text) {
+    el.code.focus();
+    let ok = false;
+    try { ok = document.execCommand("insertText", false, text); } catch (e) { /* ignore */ }
+    if (!ok) {
+      el.code.setRangeText(text, el.code.selectionStart, el.code.selectionEnd, "end");
+      el.code.dispatchEvent(new Event("input"));
+    }
+  }
+
+  function setCode(text) {
+    el.code.value = text;
+    el.code.scrollTop = 0;
+    el.code.scrollLeft = 0;
+    onCodeChanged();
+  }
+
+  function onCodeChanged() {
+    try { localStorage.setItem(CODE_KEY, el.code.value); } catch (e) { /* ignore */ }
+    renderHighlight();
+    syncScroll();
+    updatePos();
+    if (tab === "py") {
+      clearTimeout(translateTimer);
+      translateTimer = setTimeout(requestTranslate, 250);
+    }
+  }
+
+  el.code.addEventListener("input", onCodeChanged);
+  el.code.addEventListener("scroll", syncScroll);
+  ["keyup", "click", "focus"].forEach((ev) => el.code.addEventListener(ev, updatePos));
+
   el.code.addEventListener("keydown", (e) => {
     if (e.isComposing || e.keyCode === 229) return; // Bangla input methods
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
-      run();
+      if (running) stopRun(); else run();
     } else if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
       insertText("    ");
@@ -174,39 +214,70 @@
     }
   });
 
-  el.code.addEventListener("input", () => {
-    try { localStorage.setItem(STORAGE_KEY, el.code.value); } catch (e) { /* ignore */ }
-    updatePos();
-  });
-  ["keyup", "click"].forEach((ev) => el.code.addEventListener(ev, updatePos));
-
-  // ---------- keyword panel ----------
-  function renderKeywords() {
-    if (!keywordData) return;
-    const q = el.kwSearch.value.trim().toLowerCase();
-    el.kwList.textContent = "";
-    const add = (word, py, isMethod) => {
-      if (q && !(word.toLowerCase().includes(q) || py.toLowerCase().includes(q))) return;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "chip" + (isMethod ? " method" : "");
-      b.append(document.createTextNode(isMethod ? "." + word : word));
-      const small = document.createElement("small");
-      small.textContent = py;
-      b.append(small);
-      b.addEventListener("click", () => insertText(isMethod ? "." + word : word));
-      el.kwList.appendChild(b);
-    };
-    Object.entries(keywordData.keywords).forEach(([w, py]) => add(w, py, false));
-    Object.entries(keywordData.methods).forEach(([w, py]) => add(w, py, true));
-    if (!el.kwList.children.length) {
-      el.kwList.innerHTML = '<span class="muted">কিছু পাওয়া যায়নি</span>';
+  // ---------- keywords (read from banglalang/keywords.py) ----------
+  async function loadKeywords() {
+    try {
+      const res = await fetch("banglalang/keywords.py");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      tables = BanglaHL.parseKeywords(await res.text());
+      renderHighlight();
+      renderDrawer();
+    } catch (e) {
+      el.kwList.textContent = "শব্দভাণ্ডার লোড করা যায়নি: " + e.message;
     }
   }
-  el.kwSearch.addEventListener("input", renderKeywords);
+
+  function renderDrawer() {
+    const q = el.kwSearch.value.trim().toLowerCase();
+    el.kwList.textContent = "";
+    tables.groups.forEach((g) => {
+      const isMethod = g.category === "methods";
+      const items = g.items.filter((it) =>
+        !q || it.word.toLowerCase().includes(q) || it.py.toLowerCase().includes(q));
+      if (!items.length) return;
+      const h = document.createElement("h3");
+      h.textContent = g.title;
+      el.kwList.appendChild(h);
+      items.forEach((it) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "kw-row";
+        const w = document.createElement("b");
+        w.textContent = (isMethod ? "." : "") + it.word;
+        const p = document.createElement("span");
+        p.textContent = it.py;
+        b.append(w, p);
+        b.addEventListener("click", () => insertText((isMethod ? "." : "") + it.word));
+        el.kwList.appendChild(b);
+      });
+    });
+    if (!el.kwList.children.length) {
+      const d = document.createElement("div");
+      d.className = "kw-empty";
+      d.textContent = "কিছু পাওয়া যায়নি";
+      el.kwList.appendChild(d);
+    }
+  }
+
+  function openDrawer() {
+    el.drawer.classList.add("open");
+    el.drawer.setAttribute("aria-hidden", "false");
+    el.scrim.hidden = false;
+    el.kwSearch.focus();
+  }
+  function closeDrawer() {
+    el.drawer.classList.remove("open");
+    el.drawer.setAttribute("aria-hidden", "true");
+    el.scrim.hidden = true;
+  }
+  el.kwBtn.addEventListener("click", openDrawer);
+  el.kwClose.addEventListener("click", closeDrawer);
+  el.scrim.addEventListener("click", closeDrawer);
+  el.kwSearch.addEventListener("input", renderDrawer);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
 
   // ---------- examples ----------
-  EXAMPLES.forEach(([file, title], i) => {
+  EXAMPLES.forEach(([, title], i) => {
     const o = document.createElement("option");
     o.value = String(i);
     o.textContent = title;
@@ -218,20 +289,19 @@
     try {
       const res = await fetch("examples/" + file);
       if (!res.ok) throw new Error("HTTP " + res.status);
-      el.code.value = await res.text();
+      setCode(await res.text());
       el.stdin.value = sample;
-      el.code.dispatchEvent(new Event("input"));
     } catch (e) {
       write("\n❌ উদাহরণ লোড করা যায়নি: " + e.message + "\n", "err");
     }
   }
   el.examples.addEventListener("change", () => {
     if (el.examples.value !== "") loadExample(Number(el.examples.value));
+    el.examples.value = "";
   });
 
   // ---------- buttons ----------
-  el.run.addEventListener("click", run);
-  el.stop.addEventListener("click", () => stopRun());
+  el.run.addEventListener("click", () => (running ? stopRun() : run()));
   el.clear.addEventListener("click", () => {
     el.out.textContent = "";
     outLen = 0;
@@ -239,32 +309,53 @@
   });
   el.tabOut.addEventListener("click", () => showTab("out"));
   el.tabPy.addEventListener("click", () => showTab("py"));
-  el.showpy.addEventListener("click", () => {
-    if (!ready || running) return;
-    showTab("py");
-    el.py.textContent = "";
-    worker.postMessage({ type: "translate", code: el.code.value });
-  });
   el.save.addEventListener("click", () => {
     const blob = new Blob([el.code.value], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "program.bn";
+    a.download = "main.bn";
     a.click();
     URL.revokeObjectURL(a.href);
   });
+  el.theme.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* ignore */ }
+  });
+
+  // ---------- resizable panels ----------
+  let leftPct = 55;
+  function setLeft(p) {
+    leftPct = Math.min(75, Math.max(25, p));
+    el.work.style.setProperty("--left", leftPct + "%");
+  }
+  let dragging = false;
+  el.splitter.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    el.splitter.setPointerCapture(e.pointerId);
+    document.body.classList.add("dragging");
+  });
+  el.splitter.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const r = el.work.getBoundingClientRect();
+    setLeft(((e.clientX - r.left) / r.width) * 100);
+  });
+  ["pointerup", "pointercancel"].forEach((ev) => el.splitter.addEventListener(ev, () => {
+    dragging = false;
+    document.body.classList.remove("dragging");
+  }));
+  el.splitter.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); setLeft(leftPct - 3); }
+    if (e.key === "ArrowRight") { e.preventDefault(); setLeft(leftPct + 3); }
+  });
 
   // ---------- start ----------
-  if (location.protocol === "file:") {
-    $("fileWarning").hidden = false;
-  }
+  if (location.protocol === "file:") $("fileWarning").hidden = false;
+
   let saved = null;
-  try { saved = localStorage.getItem(STORAGE_KEY); } catch (e) { /* ignore */ }
-  if (saved) {
-    el.code.value = saved;
-    updatePos();
-  } else {
-    loadExample(0);
-  }
+  try { saved = localStorage.getItem(CODE_KEY); } catch (e) { /* ignore */ }
+  if (saved) setCode(saved); else loadExample(0);
+
+  loadKeywords();
   startWorker();
 })();
