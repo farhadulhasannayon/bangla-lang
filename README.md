@@ -46,6 +46,8 @@ Opening `index.html` by double-click does **not** work, a local server is needed
 2. Repo **Settings > Pages**, Source: **Deploy from a branch**, Branch: **main**, folder **/ (root)**, then **Save**.
 3. After 1-2 minutes it is live at `https://YOUR-USERNAME.github.io/bangla-lang/`.
 
+**Keep the folder structure exactly as in the zip** (`index.html` next to the `web/`, `banglalang/` and `examples/` folders). If a file is missing, the page shows a red box listing it.
+
 The first load downloads the Python runtime (about 10 MB), so it takes a few seconds.
 
 ## Hello World
