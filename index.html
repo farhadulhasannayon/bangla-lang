@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>বাংলা প্রোগ্রামিং ভাষা – অনলাইন কম্পাইলার</title>
+  <meta name="description" content="বাংলায় কোড লেখো আর ব্রাউজারেই চালাও।" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="web/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>বাংলা প্রোগ্রামিং ভাষা</h1>
+      <p>অনলাইন কম্পাইলার — বাংলায় কোড লেখো, এখনই চালাও</p>
+    </div>
+    <a class="gh" href="https://github.com/farhadulhasannayon/bangla-lang" target="_blank" rel="noopener">GitHub</a>
+  </header>
+
+  <div id="fileWarning" class="warning" hidden>
+    এই পেজটি সরাসরি ফাইল হিসেবে খুললে চলবে না। টার্মিনালে <code>python -m http.server 8000</code> চালিয়ে
+    ব্রাউজারে <code>http://localhost:8000</code> খোলো।
+  </div>
+
+  <div class="toolbar">
+    <button id="run" class="btn primary" disabled>▶ চালাও</button>
+    <button id="stop" class="btn danger" disabled>■ থামাও</button>
+    <button id="showpy" class="btn" disabled>🐍 পাইথন কোড দেখো</button>
+    <select id="examples" aria-label="উদাহরণ">
+      <option value="">— উদাহরণ বেছে নাও —</option>
+    </select>
+    <button id="save" class="btn">⬇ সেভ (.bn)</button>
+    <span id="status" class="status"><i class="dot loading"></i><span id="statusText">রানটাইম লোড হচ্ছে…</span></span>
+  </div>
+
+  <main class="panes">
+    <section class="pane">
+      <div class="pane-head">
+        <span>কোড</span>
+        <span class="muted small">Ctrl + Enter = চালাও &nbsp;|&nbsp; <span id="pos">লাইন ১, কলাম ১</span></span>
+      </div>
+      <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"
+        placeholder='ছাপাও("হ্যালো বিশ্ব!")'></textarea>
+    </section>
+
+    <section class="pane">
+      <div class="tabs">
+        <button id="tabOut" class="tab active">আউটপুট</button>
+        <button id="tabPy" class="tab">পাইথন কোড</button>
+        <button id="clear" class="tab clear">মুছো</button>
+      </div>
+      <pre id="output" class="output"><span class="muted">এখানে ফলাফল দেখা যাবে।</span></pre>
+      <pre id="pycode" class="output" hidden></pre>
+      <div class="stdin-wrap">
+        <label for="stdin">ইনপুট <span class="muted small">(<code>ইনপুট()</code> এর জন্য — প্রতি লাইনে একটি মান)</span></label>
+        <textarea id="stdin" rows="3" spellcheck="false" placeholder="এখানে ইনপুট লেখো"></textarea>
+      </div>
+    </section>
+  </main>
+
+  <section class="keywords">
+    <div class="kw-head">
+      <h2>শব্দভাণ্ডার <span class="muted small">(ক্লিক করলে কোডে বসবে)</span></h2>
+      <input id="kwSearch" type="search" placeholder="খোঁজো… (বাংলা বা English)" />
+    </div>
+    <div id="kwList" class="kw-list"><span class="muted">লোড হচ্ছে…</span></div>
+  </section>
+
+  <footer>
+    বাংলা কোড → পাইথন → ব্রাউজারে চলে (<a href="https://pyodide.org" target="_blank" rel="noopener">Pyodide</a>)।
+    আপনার কোড কোনো সার্ভারে পাঠানো হয় না।
+  </footer>
+
+  <script src="web/app.js"></script>
+</body>
+</html>

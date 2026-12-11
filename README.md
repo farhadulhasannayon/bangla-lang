@@ -27,6 +27,26 @@ python tests/test_translator.py      # run the tests
 > **Windows:** if Bangla text looks broken in the terminal, run `chcp 65001`
 > first, and use a font that supports Bangla.
 
+## অনলাইন কম্পাইলার (Online Compiler)
+
+The project includes a web page where you can write and run Bangla code in the
+browser (code editor, input box, output, examples, keyword list, "show Python" view).
+Your code never leaves your computer: it runs with [Pyodide](https://pyodide.org).
+
+**Run it on your computer**
+```bash
+python -m http.server 8000
+```
+Then open <http://localhost:8000>. (In VS Code: `Terminal > Run Task > Start online compiler`.)
+Opening `index.html` by double-click does **not** work, a local server is needed.
+
+**Put it online with GitHub Pages (free)**
+1. Push the project to GitHub.
+2. Repo **Settings > Pages**, Source: **Deploy from a branch**, Branch: **main**, folder **/ (root)**, then **Save**.
+3. After 1-2 minutes it is live at `https://YOUR-USERNAME.github.io/bangla-lang/`.
+
+The first load downloads the Python runtime (about 10 MB), so it takes a few seconds.
+
 ## Hello World
 ```
 ছাপাও("হ্যালো বিশ্ব!")
@@ -86,7 +106,12 @@ python tests/test_translator.py      # run the tests
 ## Project structure
 ```
 bangla-lang/
-├── bangla.py              # run this
+├── index.html             # online compiler page
+├── web/
+│   ├── style.css          # page design
+│   ├── app.js             # editor, buttons, output
+│   └── worker.js          # runs Bangla code with Pyodide
+├── bangla.py              # command line: run this
 ├── banglalang/
 │   ├── keywords.py        # Bangla -> Python word tables (add new words here)
 │   ├── translator.py      # the translator
@@ -94,7 +119,7 @@ bangla-lang/
 │   └── cli.py             # command-line options
 ├── examples/              # sample programs (.bn)
 ├── tests/test_translator.py
-└── .vscode/tasks.json     # Ctrl+Shift+B to run the current file
+└── .vscode/tasks.json     # Ctrl+Shift+B runs the current file; also starts the web server
 ```
 
 ## Add your own words
